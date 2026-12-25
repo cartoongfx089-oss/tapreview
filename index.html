@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapReview</title>
+<style>
+body{margin:0;padding:20px;background:#07152f;color:white;font-family:Arial}
+h1 span{color:#5bd6ff}
+.box{background:#102951;padding:18px;border-radius:15px;margin-top:18px}
+input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:7px 0;border-radius:8px;border:1px solid #31517b;background:#071a37;color:white}
+button{padding:12px;margin:6px 3px;background:#1688ef;color:white;border:0;border-radius:9px;font-weight:bold}
+.preview{background:white;color:#132542;text-align:center;padding:18px;border-radius:14px;margin-top:15px}
+.preview a{display:block;padding:10px;margin:8px;border:1px solid #ddd;color:#1555a4}
+#qr{width:175px}
+#status{background:#061b38;padding:12px;margin-top:12px;border-radius:9px;color:#b8d8ff;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h2>TAP<span style="color:#5bd6ff">REVIEW</span></h2>
+<h1>Your business.<br><span>One smart link.</span></h1>
+
+<div class="box">
+<h3>Business Builder</h3>
+<input id="name" placeholder="Business name">
+<input id="category" placeholder="Business category">
+<textarea id="about" placeholder="Description"></textarea>
+<input id="phone" placeholder="WhatsApp number with country code">
+<input id="instagram" placeholder="Instagram URL">
+<input id="maps" placeholder="Google Maps URL">
+<input id="review" placeholder="Google Review URL">
+
+<button onclick="updatePage()">Update Preview</button>
+<button onclick="saveProfile()">Save Profile</button>
+<button onclick="backup()">Download Backup</button>
+<button onclick="document.getElementById('file').click()">Load Backup</button>
+<input type="file" id="file" accept=".json" hidden onchange="loadBackup(event)">
+</div>
+
+<div class="preview">
+<div id="initial" style="background:#1688ef;color:white;padding:15px;display:inline-block;border-radius:12px">T</div>
+<h2 id="pname">Your Business</h2>
+<p id="pcategory">Your category</p>
+<p id="pabout">Your description</p>
+<div id="links"></div>
+<img id="qr" hidden>
+<p>Scan to open destination</p>
+</div>
+
+<div id="status">Enter your business details.</div>
+
+<script>
+const fields=['name','category','about','phone','instagram','maps','review'];
+
+function getData(){
+ let d={};
+ fields.forEach(k=>d[k]=document.getElementById(k).value);
+ return d;
+}
+
+function validURL(v){
+ try{
+ let u=new URL(v.trim());
+ return ['http:','https:'].includes(u.protocol)?u.href:'';
+ }catch(e){return '';}
+}
+
+function updatePage(){
+ let d=getData();
+ let name=d.name.trim()||'Your Business';
+ document.getElementById('pname').textContent=name;
+ document.getElementById('initial').textContent=name[0].toUpperCase();
+ document.getElementById('pcategory').textContent=d.category;
+ document.getElementById('pabout').textContent=d.about;
+
+ let phone=d.phone.replace(/\D/g,'');
+ let items=[];
+ if(phone.length>=10)items.push(['WhatsApp','https://wa.me/'+phone]);
+ let ig=validURL(d.instagram);
+ let maps=validURL(d.maps);
+ let review=validURL(d.review);
+ if(ig)items.push(['Instagram',ig]);
+ if(maps)items.push(['Location',maps]);
+ if(review)items.push(['Google Review',review]);
+
+ let links=document.getElementById('links');
+ links.innerHTML='';
+ items.forEach(([title,url])=>{
+  let a=document.createElement('a');
+  a.href=url;a.target='_blank';
+  a.textContent=title;
+  links.appendChild(a);
+ });
+
+ let destination=review||maps||ig||
+ (phone.length>=10?'https://wa.me/'+phone:'');
+
+ let qr=document.getElementById('qr');
+ if(destination){
+  qr.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(destination);
+  qr.hidden=false;
+  document.getElementById('status').textContent='QR preview created!';
+ }else{
+  qr.hidden=true;
+  document.getElementById('status').textContent='Add a valid link or WhatsApp number.';
+ }
+}
+
+function saveProfile(){
+ try{
+  localStorage.setItem('tapreview',JSON.stringify(getData()));
+  document.getElementById('status').textContent='Profile saved in this browser!';
+ }catch(e){
+  document.getElementById('status').textContent='Browser storage unavailable. Use Download Backup.';
+ }
+}
+
+function backup(){
+ let blob=new Blob([JSON.stringify(getData(),null,2)],{type:'application/json'});
+ let a=document.createElement('a');
+ let url=URL.createObjectURL(blob);
+ a.href=url;
+ a.download='tapreview-backup.json';
+ a.click();
+ URL.revokeObjectURL(url);
+ document.getElementById('status').textContent='Backup download requested.';
+}
+
+function loadBackup(event){
+ let file=event.target.files[0];
+ if(!file)return;
+ let reader=new FileReader();
+ reader.onload=function(){
+  try{
+   let d=JSON.parse(reader.result);
+   fields.forEach(k=>document.getElementById(k).value=d[k]||'');
+   updatePage();
+   document.getElementById('status').textContent='Backup loaded!';
+  }catch(e){
+   document.getElementById('status').textContent='Invalid backup file.';
+  }
+ };
+ reader.readAsText(file);
+}
+try{
+ let d=JSON.parse(localStorage.getItem('tapreview')||'{}');
+ fields.forEach(k=>document.getElementById(k).value=d[k]||'');
+}catch(e){}
+updatePage();
+</script>
+</body>
+</html>
