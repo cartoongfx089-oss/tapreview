@@ -1,152 +1,193 @@
 
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TapReview</title>
+<title>TapReview - Smart Business</title>
 <style>
-body{margin:0;padding:20px;background:#07152f;color:white;font-family:Arial}
-h1 span{color:#5bd6ff}
-.box{background:#102951;padding:18px;border-radius:15px;margin-top:18px}
-input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:7px 0;border-radius:8px;border:1px solid #31517b;background:#071a37;color:white}
-button{padding:12px;margin:6px 3px;background:#1688ef;color:white;border:0;border-radius:9px;font-weight:bold}
-.preview{background:white;color:#132542;text-align:center;padding:18px;border-radius:14px;margin-top:15px}
-.preview a{display:block;padding:10px;margin:8px;border:1px solid #ddd;color:#1555a4}
-#qr{width:175px}
-#status{background:#061b38;padding:12px;margin-top:12px;border-radius:9px;color:#b8d8ff;overflow-wrap:anywhere}
+*{box-sizing:border-box}
+body{margin:0;background:#06172e;color:white;font-family:Arial,sans-serif;padding:18px}
+h1{color:#fff}h1 span{color:#38aaff}
+.box{background:#102e50;padding:18px;border-radius:18px;margin:15px 0}
+input,textarea{width:100%;padding:13px;margin:7px 0 13px;border-radius:9px;border:1px solid #52708f;font-size:16px}
+button{padding:13px 17px;margin:5px 3px;border:0;border-radius:9px;background:#078cf0;color:white;font-size:15px;font-weight:bold}
+.delete{background:#bd3446}.small{font-size:13px;color:#b8cce2}
+.business{background:#193b60;padding:13px;border-radius:12px;margin:10px 0}
+.preview{background:white;color:#132b48;padding:25px;border-radius:20px;text-align:center;margin-top:15px}
+.preview a{display:block;padding:12px;margin:8px;background:#edf5fc;color:#075b9a;border-radius:8px}
+#qr{width:190px;max-width:100%;margin:15px auto;display:block}
+.hidden{display:none}
 </style>
 </head>
 <body>
-<h2>TAP<span style="color:#5bd6ff">REVIEW</span></h2>
-<h1>Your business.<br><span>One smart link.</span></h1>
+<h1><span>TAP</span>REVIEW</h1>
+<p class="small">BEYOND QR • SMART BUSINESS ECOSYSTEM</p>
 
-<div class="box">
-<h3>Business Builder</h3>
-<input id="name" placeholder="Business name">
-<input id="category" placeholder="Business category">
-<textarea id="about" placeholder="Description"></textarea>
-<input id="phone" placeholder="WhatsApp number with country code">
-<input id="instagram" placeholder="Instagram URL">
-<input id="maps" placeholder="Google Maps URL">
-<input id="review" placeholder="Google Review URL">
+<div id="admin">
+ <div class="box">
+  <h2 id="formTitle">Add New Business</h2>
+  <input id="name" placeholder="Business Name">
+  <input id="category" placeholder="Business Category">
+  <textarea id="about" placeholder="About Business"></textarea>
+  <input id="phone" placeholder="WhatsApp Number">
+  <input id="instagram" placeholder="Instagram URL">
+  <input id="maps" placeholder="Google Maps URL">
+  <input id="review" placeholder="Google Review URL">
+  <button onclick="saveBusiness()">Save Business</button>
+  <button onclick="clearForm()">Clear</button>
+  <p id="status" class="small"></p>
+ </div>
 
-<button onclick="updatePage()">Update Preview</button>
-<button onclick="saveProfile()">Save Profile</button>
-<button onclick="backup()">Download Backup</button>
-<button onclick="document.getElementById('file').click()">Load Backup</button>
-<input type="file" id="file" accept=".json" hidden onchange="loadBackup(event)">
+ <div class="box">
+  <h2>Your Businesses</h2>
+  <div id="businessList"></div>
+ </div>
+
+ <div class="box">
+  <h3>Backup</h3>
+  <button onclick="downloadBackup()">Download Backup</button>
+  <button onclick="document.getElementById('backupFile').click()">Load Backup</button>
+  <input id="backupFile" type="file" accept=".json,application/json" class="hidden" onchange="loadBackup(event)">
+ </div>
 </div>
 
-<div class="preview">
-<div id="initial" style="background:#1688ef;color:white;padding:15px;display:inline-block;border-radius:12px">T</div>
-<h2 id="pname">Your Business</h2>
-<p id="pcategory">Your category</p>
-<p id="pabout">Your description</p>
-<div id="links"></div>
-<img id="qr" hidden>
-<p>Scan to open destination</p>
+<div id="public" class="hidden">
+ <button onclick="location.hash='';location.reload()">Back to TapReview</button>
+ <div class="preview">
+  <h2 id="pName"></h2>
+  <p id="pCategory"></p>
+  <p id="pAbout"></p>
+  <div id="pLinks"></div>
+  <img id="qr" alt="Business QR Code">
+  <p>Scan to open business profile</p>
+ </div>
 </div>
-
-<div id="status">Enter your business details.</div>
 
 <script>
-const fields=['name','category','about','phone','instagram','maps','review'];
+const KEY="tapreview_businesses_v2";
+let businesses=JSON.parse(localStorage.getItem(KEY)||"null")||[
+ {id:"royal-cafe",name:"Royal Cafe",category:"Restaurant & Cafe",
+ about:"Welcome to Royal Cafe",phone:"+91 993 5133465",
+ instagram:"",maps:"",review:""}
+];
+let editing=null;
 
-function getData(){
- let d={};
- fields.forEach(k=>d[k]=document.getElementById(k).value);
- return d;
+function persist(){
+ localStorage.setItem(KEY,JSON.stringify(businesses));
 }
-
-function validURL(v){
- try{
- let u=new URL(v.trim());
- return ['http:','https:'].includes(u.protocol)?u.href:'';
- }catch(e){return '';}
+function esc(s){
+ return String(s||"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
 }
-
-function updatePage(){
- let d=getData();
- let name=d.name.trim()||'Your Business';
- document.getElementById('pname').textContent=name;
- document.getElementById('initial').textContent=name[0].toUpperCase();
- document.getElementById('pcategory').textContent=d.category;
- document.getElementById('pabout').textContent=d.about;
-
- let phone=d.phone.replace(/\D/g,'');
- let items=[];
- if(phone.length>=10)items.push(['WhatsApp','https://wa.me/'+phone]);
- let ig=validURL(d.instagram);
- let maps=validURL(d.maps);
- let review=validURL(d.review);
- if(ig)items.push(['Instagram',ig]);
- if(maps)items.push(['Location',maps]);
- if(review)items.push(['Google Review',review]);
-
- let links=document.getElementById('links');
- links.innerHTML='';
- items.forEach(([title,url])=>{
-  let a=document.createElement('a');
-  a.href=url;a.target='_blank';
-  a.textContent=title;
-  links.appendChild(a);
- });
-
- let destination=review||maps||ig||
- (phone.length>=10?'https://wa.me/'+phone:'');
-
- let qr=document.getElementById('qr');
- if(destination){
-  qr.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(destination);
-  qr.hidden=false;
-  document.getElementById('status').textContent='QR preview created!';
- }else{
-  qr.hidden=true;
-  document.getElementById('status').textContent='Add a valid link or WhatsApp number.';
- }
+function clearForm(){
+ editing=null;
+ ["name","category","about","phone","instagram","maps","review"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("formTitle").textContent="Add New Business";
 }
-
-function saveProfile(){
- try{
-  localStorage.setItem('tapreview',JSON.stringify(getData()));
-  document.getElementById('status').textContent='Profile saved in this browser!';
- }catch(e){
-  document.getElementById('status').textContent='Browser storage unavailable. Use Download Backup.';
- }
+function saveBusiness(){
+ const name=document.getElementById("name").value.trim();
+ if(!name){alert("Business name required");return;}
+ const data={
+ id:editing||("biz-"+Date.now()),
+ name,category:document.getElementById("category").value,
+ about:document.getElementById("about").value,
+ phone:document.getElementById("phone").value,
+ instagram:document.getElementById("instagram").value,
+ maps:document.getElementById("maps").value,
+ review:document.getElementById("review").value
+ };
+ if(editing){
+  businesses=businesses.map(b=>b.id===editing?data:b);
+ }else{businesses.push(data);}
+ persist();clearForm();renderList();
+ document.getElementById("status").textContent="Business saved!";
 }
-
-function backup(){
- let blob=new Blob([JSON.stringify(getData(),null,2)],{type:'application/json'});
- let a=document.createElement('a');
- let url=URL.createObjectURL(blob);
- a.href=url;
- a.download='tapreview-backup.json';
- a.click();
- URL.revokeObjectURL(url);
- document.getElementById('status').textContent='Backup download requested.';
+function editBusiness(id){
+ const b=businesses.find(x=>x.id===id);if(!b)return;
+ editing=id;
+ ["name","category","about","phone","instagram","maps","review"].forEach(k=>document.getElementById(k).value=b[k]||"");
+ document.getElementById("formTitle").textContent="Edit Business";
+ window.scrollTo(0,0);
 }
-
-function loadBackup(event){
- let file=event.target.files[0];
- if(!file)return;
- let reader=new FileReader();
- reader.onload=function(){
-  try{
-   let d=JSON.parse(reader.result);
-   fields.forEach(k=>document.getElementById(k).value=d[k]||'');
-   updatePage();
-   document.getElementById('status').textContent='Backup loaded!';
-  }catch(e){
-   document.getElementById('status').textContent='Invalid backup file.';
+function removeBusiness(id){
+ if(!confirm("Delete this business?"))return;
+ businesses=businesses.filter(b=>b.id!==id);
+ persist();renderList();
+}
+function profileUrl(b){
+ return location.href.split("#")[0]+"#p="+encodeURIComponent(JSON.stringify(b));
+}
+function openBusiness(id){
+ const b=businesses.find(x=>x.id===id);if(!b)return;
+ location.href=profileUrl(b);
+}
+function renderList(){
+ const box=document.getElementById("businessList");
+ if(!businesses.length){box.innerHTML="<p>No businesses added yet.</p>";return;}
+ box.innerHTML=businesses.map(b=>`
+ <div class="business">
+ <b>${esc(b.name)}</b><p class="small">${esc(b.category)}</p>
+ <button onclick="editBusiness('${esc(b.id)}')">Edit</button>
+ <button onclick="openBusiness('${esc(b.id)}')">View / QR</button>
+ <button class="delete" onclick="removeBusiness('${esc(b.id)}')">Delete</button>
+ </div>`).join("");
+}
+function showPublic(b){
+ document.getElementById("admin").classList.add("hidden");
+ document.getElementById("public").classList.remove("hidden");
+ document.getElementById("pName").textContent=b.name||"Business";
+ document.getElementById("pCategory").textContent=b.category||"";
+ document.getElementById("pAbout").textContent=b.about||"";
+ const links=document.getElementById("pLinks");
+ links.innerHTML="";
+ function addLink(label,url){
+  if(url){
+   const a=document.createElement("a");
+   a.textContent=label;a.href=url;a.target="_blank";
+   a.rel="noopener";links.appendChild(a);
   }
+ }
+ if(b.phone){
+  const num=b.phone.replace(/\D/g,"");
+  addLink("WhatsApp","https://wa.me/"+num);
+ }
+ addLink("Instagram",b.instagram);
+ addLink("Google Maps",b.maps);
+ addLink("Google Review",b.review);
+ const url=location.href;
+ document.getElementById("qr").src=
+ "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data="+encodeURIComponent(url);
+}
+function downloadBackup(){
+ const blob=new Blob([JSON.stringify(businesses,null,2)],{type:"application/json"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download="tapreview-backup.json";a.click();
+ URL.revokeObjectURL(a.href);
+}
+function loadBackup(e){
+ const file=e.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const d=JSON.parse(reader.result);
+   if(!Array.isArray(d))throw Error();
+   businesses=d;persist();renderList();
+   alert("Backup loaded!");
+  }catch(err){alert("Invalid backup file");}
  };
  reader.readAsText(file);
 }
-try{
- let d=JSON.parse(localStorage.getItem('tapreview')||'{}');
- fields.forEach(k=>document.getElementById(k).value=d[k]||'');
-}catch(e){}
-updatePage();
+function start(){
+ const hash=location.hash;
+ if(hash.startsWith("#p=")){
+  try{showPublic(JSON.parse(decodeURIComponent(hash.slice(3))));}
+  catch(e){alert("Invalid profile link");}
+ }else{renderList();}
+}
+persist();start();
 </script>
 </body>
 </html>
